@@ -8,4 +8,6 @@ header h1 { color: #173d70; }
 button { margin-top: 12px; width: 100%; border: 0; border-radius: 8px; background: #1769aa; color: white; padding: 12px; font-size: 16px; cursor: pointer; }
 button:disabled { opacity: .55; }
 .result { display: flex; justify-content: space-between; background: #e8f3ff; border-radius: 8px; padding: 14px; margin-top: 14px; text-transform: capitalize; }
+.warning { margin-top: 12px; color: #885600; }
+.error { margin-bottom: 12px; color: #a12121; }
 table { width: 100%; border-collapse: collapse; } th, td { border-bottom: 1px solid #ddd; padding: 10px; text-align: left; }

@@ -1,5 +1,7 @@
 from io import BytesIO
-from PIL import Image, ImageStat
+import json
+from pathlib import Path
+from PIL import Image
 from rest_framework import viewsets, status
 from rest_framework.decorators import api_view, parser_classes
 from rest_framework.parsers import MultiPartParser
@@ -7,14 +9,35 @@ from rest_framework.response import Response
 from .models import Clasificacion
 from .serializers import ClasificacionSerializer
 
-CLASSES = ["lancha", "rapido", "ferry", "otro", "android"]
+CLASSES = ["lancha", "rapido", "ferry", "otro"]
+MODEL_PATH = Path(__file__).resolve().parents[2] / "model" / "model.keras"
+LABELS_PATH = MODEL_PATH.parent / "labels.json"
+_model = None
+_labels = None
 
 @api_view(["GET"])
 def health(request):
-    return Response({"status": "ok", "classes": CLASSES})
+    return Response({
+        "status": "ok",
+        "classes": _labels or CLASSES,
+        "classifier": "mobilenetv2" if MODEL_PATH.exists() else "demo_por_color",
+    })
 
 def classify_image(image):
     image = image.convert("RGB").resize((224, 224))
+    if MODEL_PATH.exists():
+        global _model, _labels
+        if _model is None:
+            import tensorflow as tf
+            with LABELS_PATH.open(encoding="utf-8") as labels_file:
+                _labels = json.load(labels_file)
+            _model = tf.keras.models.load_model(MODEL_PATH)
+        import numpy as np
+        pixels = np.asarray(image, dtype=np.float32)[None, ...]
+        probabilities = _model.predict(pixels, verbose=0)[0]
+        index = int(np.argmax(probabilities))
+        return _labels[index], float(probabilities[index]) * 100, "mobilenetv2"
+
     pixels = list(image.getdata())
     mean = tuple(v / len(pixels) for v in (sum(p[0] for p in pixels), sum(p[1] for p in pixels), sum(p[2] for p in pixels)))
     r, g, b = mean
@@ -27,7 +50,7 @@ def classify_image(image):
         name, confidence = "ferry", 65.0
     else:
         name, confidence = "otro", 60.0
-    return name, confidence
+    return name, confidence, "demo_por_color"
 
 class ClasificacionViewSet(viewsets.ModelViewSet):
     queryset = Clasificacion.objects.all().order_by("-creado")
@@ -38,11 +61,18 @@ class ClasificacionViewSet(viewsets.ModelViewSet):
         uploaded = request.FILES.get("foto")
         origen = request.data.get("origen", "web")
         if not uploaded:
-            return Response({"detail": "Se requiere el campo foto."}, status=status.HTTP_400_BAD_REQUEST)
+            serializer = ClasificacionSerializer(data=request.data)
+            if not serializer.is_valid():
+                return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+            registro = serializer.save(clasificador="tflite_android")
+            return Response(ClasificacionSerializer(registro).data, status=status.HTTP_201_CREATED)
         try:
             image = Image.open(BytesIO(uploaded.read()))
-            nombre, confianza = classify_image(image)
-        except Exception as exc:
+            nombre, confianza, modo = classify_image(image)
+        except (ValueError, OSError) as exc:
             return Response({"detail": f"Imagen invalida: {exc}"}, status=status.HTTP_400_BAD_REQUEST)
-        registro = Clasificacion.objects.create(nombre=nombre, confianza=confianza, origen=origen)
-        return Response(ClasificacionSerializer(registro).data, status=status.HTTP_201_CREATED)
+        registro = Clasificacion.objects.create(
+            nombre=nombre, confianza=confianza, origen=origen, clasificador=modo
+        )
+        data = ClasificacionSerializer(registro).data
+        return Response(data, status=status.HTTP_201_CREATED)
