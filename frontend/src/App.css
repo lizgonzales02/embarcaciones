@@ -1,0 +1,11 @@
+.app { max-width: 900px; margin: auto; padding: 24px; font-family: system-ui, sans-serif; }
+header { text-align: center; margin-bottom: 24px; }
+header h1 { color: #173d70; }
+.card { background: white; border-radius: 12px; padding: 20px; margin: 16px 0; box-shadow: 0 4px 18px #ccd7e8; }
+.upload { display: flex; min-height: 220px; border: 2px dashed #86a6cf; border-radius: 10px; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; }
+.upload input { display: none; }
+.upload img { max-width: 100%; max-height: 360px; }
+button { margin-top: 12px; width: 100%; border: 0; border-radius: 8px; background: #1769aa; color: white; padding: 12px; font-size: 16px; cursor: pointer; }
+button:disabled { opacity: .55; }
+.result { display: flex; justify-content: space-between; background: #e8f3ff; border-radius: 8px; padding: 14px; margin-top: 14px; text-transform: capitalize; }
+table { width: 100%; border-collapse: collapse; } th, td { border-bottom: 1px solid #ddd; padding: 10px; text-align: left; }
